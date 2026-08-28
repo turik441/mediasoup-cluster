@@ -51,6 +51,7 @@ export class RouterService extends BaseService {
       .leftJoinAndSelect('router.worker', 'worker')
       .where('router.roomId = :roomId', { roomId: data.roomId })
       .andWhere('worker.transportCount < worker.maxTransport')
+      .orderBy('worker.transportCount', 'ASC')
       .getOne();
     if (router) {
       const result = await fetchApi({

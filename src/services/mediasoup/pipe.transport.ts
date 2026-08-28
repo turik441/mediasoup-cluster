@@ -1,3 +1,5 @@
+import net from 'net';
+import dns from 'dns/promises';
 import { types } from 'mediasoup';
 import { mediasoupRouterManager } from './router.js';
 import { fetchApi } from '../../utils/api.js';
@@ -5,6 +7,25 @@ import { ServiceError } from '../base.js';
 
 class MediasoupPipeTransportManager {
   static transports = new Map<string, types.PipeTransport>();
+
+  // Address other nodes must use to reach THIS node (the advertised/host
+  // address). Must NOT be the loopback bind IP when this node is containerized
+  // or on a different host — otherwise peers will try to connect to their own
+  // loopback. Falls back to LISTEN_HOST for backwards compatibility.
+  // mediasoup's pipe connect() requires a numeric IP, so resolve hostnames.
+  static resolvedAdvertisedIp: string | null = null;
+  static async getAdvertisedIp(): Promise<string> {
+    const raw =
+      process.env.ADVERTISE_HOST || process.env.LISTEN_HOST || '127.0.0.1';
+    if (net.isIP(raw)) {
+      return raw;
+    }
+    if (!MediasoupPipeTransportManager.resolvedAdvertisedIp) {
+      const result = await dns.lookup(raw);
+      MediasoupPipeTransportManager.resolvedAdvertisedIp = result.address;
+    }
+    return MediasoupPipeTransportManager.resolvedAdvertisedIp;
+  }
 
   async create(data: { routerId: string }) {
     const router = mediasoupRouterManager.get(data.routerId);
@@ -31,7 +52,7 @@ class MediasoupPipeTransportManager {
       method: 'POST',
       data: {
         routerId: data.sourceRouterId,
-        destinationIp: transport.tuple.localIp,
+        destinationIp: await MediasoupPipeTransportManager.getAdvertisedIp(),
         destinationPort: transport.tuple.localPort,
         destinationSrtpParameters: transport.srtpParameters,
       },
@@ -74,7 +95,7 @@ class MediasoupPipeTransportManager {
     });
     return {
       id: transport.id,
-      sourceIp: transport.tuple.localIp,
+      sourceIp: await MediasoupPipeTransportManager.getAdvertisedIp(),
       sourcePort: transport.tuple.localPort,
       sourceSrtpParameters: transport.srtpParameters,
     };

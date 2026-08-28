@@ -49,8 +49,18 @@ export class TransportService extends BaseService {
     iceCandidates: types.IceCandidate[];
     dtlsParameters: types.DtlsParameters;
   }> {
-    const router = await this.createService(RouterService).get({
+    // The client sends the router it got at join time, but we place the new
+    // consumer on the LEAST-LOADED consumer router of this room (creating one
+    // when the current ones are full). This spreads consumers across routers
+    // and respects SLAVE_MAX_TRANSPORT_PER_WORKER per router/worker.
+    const requested = await this.createService(RouterService).get({
       routerId: data.routerId,
+    });
+    const chosenBase = await this.createService(RouterService).getOrCreate({
+      roomId: requested.roomId,
+    });
+    const router = await this.createService(RouterService).get({
+      routerId: chosenBase.id,
     });
     const result = await fetchApi({
       host: router.worker.apiHost,

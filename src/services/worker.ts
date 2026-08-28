@@ -11,11 +11,15 @@ import { BaseService, ServiceError } from './base.js';
 
 export class WorkerService extends BaseService {
   removeCurrent() {
+    const apiHost =
+      process.env.ADVERTISE_HOST ||
+      process.env.LISTEN_HOST ||
+      '127.0.0.1';
     return this.entityManager
       .createQueryBuilder(MediaWorker, 'MediaWorker')
       .delete()
       .where('apiHost = :apiHost', {
-        apiHost: process.env.LISTEN_HOST || '127.0.0.1',
+        apiHost,
       })
       .andWhere('apiPort = :apiPort', {
         apiPort: Number(process.env.PORT || 3000),
@@ -26,7 +30,10 @@ export class WorkerService extends BaseService {
   async addWorkers(workers: Array<types.Worker>) {
     const models = workers.map((worker) => {
       const dbWorker = new MediaWorker();
-      dbWorker.apiHost = process.env.LISTEN_HOST || '127.0.0.1';
+      dbWorker.apiHost =
+        process.env.ADVERTISE_HOST ||
+        process.env.LISTEN_HOST ||
+        '127.0.0.1';
       dbWorker.apiPort = Number(process.env.PORT || 3000);
       dbWorker.maxTransport =
         Number(process.env.SLAVE_MAX_TRANSPORT_PER_WORKER) || 100;
@@ -55,6 +62,7 @@ export class WorkerService extends BaseService {
       .from(MediaWorker, 'worker')
       .where('worker.for = :for', { for: type })
       .andWhere('worker.transportCount < worker.maxTransport')
+      .orderBy('worker.transportCount', 'ASC')
       .getOne();
     if (worker) {
       return worker;

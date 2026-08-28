@@ -88,7 +88,8 @@ export function Producer({
   const produce = async () => {
     let stream: MediaStream;
 
-    const data = await fetchApi({
+    try {
+      const data = await fetchApi({
       path: `/api/rooms/${room.roomId}/producer_transports`,
       method: 'POST',
       data: { userId: userId },
@@ -120,6 +121,15 @@ export function Producer({
 
     try {
       const sendStream = new MediaStream();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const msg =
+          'getUserMedia unavailable: the page must be opened in a secure ' +
+          'context (https:// or http://localhost). Open the demo via ' +
+          'https://localhost:4430, not over plain http on an IP address.';
+        setLog(msg);
+        throw new Error(msg);
+      }
 
       if (useVideo) {
         try {
@@ -168,6 +178,10 @@ export function Producer({
         track: stream.getAudioTracks()[0],
       });
       setAudioProducer(producer);
+    }
+    } catch (err: any) {
+      setLog(err?.message || err?.toString() || 'error');
+      throw err;
     }
   };
 

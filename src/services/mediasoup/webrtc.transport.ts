@@ -46,6 +46,12 @@ class MediasoupProducerWebRTCTransportManager extends MediasoupWebRTCTransportMa
     const listenIps = JSON.parse(
       process.env.MEDIASOUP_WEBRTC_TRANSPORT_LISTEN_IPS || '[]'
     );
+    const advertiseHost = process.env.ADVERTISE_HOST;
+    listenIps.forEach((ip: any) => {
+      if (!ip.announcedIp && advertiseHost) {
+        ip.announcedIp = advertiseHost;
+      }
+    });
 
     const transport = await router.createWebRtcTransport({
       listenIps: listenIps,

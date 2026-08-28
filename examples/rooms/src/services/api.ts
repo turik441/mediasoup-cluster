@@ -17,5 +17,19 @@ export const fetchApi = ({
     method,
     body,
     headers: { 'Content-Type': 'application/json' },
-  }).then((resp) => resp.json());
+  }).then(async (resp) => {
+    const text = await resp.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    if (!resp.ok) {
+      const message =
+        (data && (data.message || data.error)) || resp.statusText || `HTTP ${resp.status}`;
+      throw new Error(`${resp.status}: ${message}`);
+    }
+    return data;
+  });
 };
