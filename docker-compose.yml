@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: mediasoup-pg
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+      POSTGRES_DB: mediasoup
+    ports:
+      - "15432:5432"
+    volumes:
+      - mediasoup-pg-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  mediasoup-pg-data:

@@ -82,4 +82,99 @@ export class ProducerService extends BaseService {
     }
     throw new ServiceError(404, 'Producer not found');
   }
+
+  async getList({
+    page = 1,
+    pageSize = 50,
+  }: {
+    page?: number;
+    pageSize?: number;
+  } = {}) {
+    const [items, total] = await this.entityManager
+      .getRepository(MediaProducer)
+      .findAndCount({
+        relations: { transport: { worker: true } },
+        take: pageSize,
+        skip: (page - 1) * pageSize,
+        order: { createDate: 'DESC' },
+      });
+
+    const pausedMap: Record<string, boolean> = {};
+    const fetched = new Set<string>();
+    for (const p of items) {
+      const w = p.transport?.worker;
+      if (!w) continue;
+      const key = `${w.apiHost}:${w.apiPort}`;
+      if (fetched.has(key)) continue;
+      fetched.add(key);
+      try {
+        const list: Array<{ id: string; paused: boolean }> = await fetchApi({
+          host: w.apiHost,
+          port: w.apiPort,
+          path: '/producers',
+          method: 'GET',
+          data: {},
+        });
+        list.forEach((x) => {
+          pausedMap[x.id] = x.paused;
+        });
+      } catch {}
+    }
+
+    return {
+      items: items.map((p) => ({
+        id: p.id,
+        kind: p.kind,
+        transportId: p.transportId,
+        roomId: p.transport?.roomId,
+        paused: pausedMap[p.id] ?? false,
+        createDate: p.createDate,
+      })),
+      pagination: { page, pageSize, total },
+    };
+  }
+
+  async close(data: { producerId: string }) {
+    const producer = await this.get(data);
+    const transport = await this.createService(TransportService).get({
+      transportId: producer.transportId,
+    });
+    try {
+      await fetchApi({
+        host: transport.worker.apiHost,
+        port: transport.worker.apiPort,
+        path: '/producers/:producerId',
+        method: 'DELETE',
+        data: { producerId: data.producerId },
+      });
+    } catch {}
+    await this.entityManager
+      .getRepository(MediaProducer)
+      .delete({ id: data.producerId });
+    return {};
+  }
+
+  async closeAll() {
+    const producers = await this.entityManager
+      .getRepository(MediaProducer)
+      .find();
+    await Promise.all(
+      producers.map(async (p) => {
+        try {
+          const transport = await this.createService(TransportService).get({
+            transportId: p.transportId,
+          });
+          await fetchApi({
+            host: transport.worker.apiHost,
+            port: transport.worker.apiPort,
+            path: '/producers/:producerId',
+            method: 'DELETE',
+            data: { producerId: p.id },
+          });
+        } catch {}
+      })
+    );
+    await this.entityManager.getRepository(MediaProducer).clear();
+    return {};
+  }
 }

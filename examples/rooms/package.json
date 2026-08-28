@@ -3,15 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "proxy:https": "local-ssl-proxy --cert ssl/certificate.pem --key ssl/privatekey.pem --source 4430 --target 3000",
-    "dev": "concurrently 'npx next dev' 'npm run proxy:https'",
+    "proxy:https": "local-ssl-proxy --cert ssl/certificate.pem --key ssl/privatekey.pem --source 4430 --target 3200",
+    "dev": "concurrently \"next dev --port 3200\" \"npm run proxy:https\"",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
   },
   "dependencies": {
     "autoprefixer": "10.4.14",
-    "mediasoup-client": "^3.6.84",
+    "mediasoup-client": "^3.23.1",
     "mediasoup-client-utils": "^0.2.0",
     "next": "13.4.1",
     "postcss": "8.4.24",

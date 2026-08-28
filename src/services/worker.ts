@@ -1,6 +1,12 @@
 import { types } from 'mediasoup';
 import { constants } from '../constants.js';
-import { MediaWorker } from '../entities/index.js';
+import {
+  MediaWorker,
+  MediaRoom,
+  MediaRouter,
+  MediaTransport,
+} from '../entities/index.js';
+import { fetchApi } from '../utils/index.js';
 import { BaseService, ServiceError } from './base.js';
 
 export class WorkerService extends BaseService {
@@ -79,5 +85,47 @@ export class WorkerService extends BaseService {
           .execute();
       }
     }
+  }
+
+  async getStats() {
+    const workers = await this.entityManager
+      .getRepository(MediaWorker)
+      .find();
+    const items = await Promise.all(
+      workers.map(async (w) => {
+        const [rooms, routers, transports] = await Promise.all([
+          this.entityManager
+            .getRepository(MediaRoom)
+            .count({ where: { workerId: w.id } }),
+          this.entityManager
+            .getRepository(MediaRouter)
+            .count({ where: { workerId: w.id } }),
+          this.entityManager
+            .getRepository(MediaTransport)
+            .count({ where: { workerId: w.id } }),
+        ]);
+        let resourceUsage;
+        try {
+          const list = await fetchApi({
+            host: w.apiHost,
+            port: w.apiPort,
+            path: '/workers/resource-usage',
+            method: 'GET',
+            data: {},
+          });
+          resourceUsage = (list || []).find(
+            (x: any) => x.pid === w.pid
+          )?.resourceUsage;
+        } catch {}
+        return {
+          ...w,
+          rooms,
+          routers,
+          transports,
+          resourceUsage,
+        };
+      })
+    );
+    return { items };
   }
 }

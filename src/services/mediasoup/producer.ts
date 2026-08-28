@@ -39,6 +39,21 @@ class MediasoupProducerManager {
     }
     throw new ServiceError(404, 'Producer not found');
   }
+
+  getList() {
+    return [...MediasoupProducerManager.producers.values()].map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      paused: p.paused,
+    }));
+  }
+
+  async close(data: { producerId: string }) {
+    const producer = this.get(data);
+    producer.close();
+    MediasoupProducerManager.producers.delete(data.producerId);
+    return {};
+  }
 }
 
 export const mediasoupProducerManager = new MediasoupProducerManager();

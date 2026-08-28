@@ -5,6 +5,7 @@ import {
   UserService,
   ProducerService,
   ConsumerService,
+  WorkerService,
 } from '../services/index.js';
 import { RouteConfig, getEntityManager } from '../utils/index.js';
 
@@ -35,6 +36,13 @@ export default [
     url: '/rooms/:roomId',
     handler: (data) => {
       return new RoomService(getEntityManager()).close(data);
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/rooms',
+    handler: () => {
+      return new RoomService(getEntityManager()).closeAll();
     },
   },
   {
@@ -97,6 +105,20 @@ export default [
   },
   {
     method: 'POST',
+    url: '/consumers/:consumerId/pause',
+    handler: (data) => {
+      return new ConsumerService(getEntityManager()).pause(data);
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/consumers',
+    handler: () => {
+      return new ConsumerService(getEntityManager()).closeAll();
+    },
+  },
+  {
+    method: 'POST',
     url: '/producer_transports/:transportId/produce',
     handler: (data) => {
       return new ProducerService(getEntityManager()).create(data);
@@ -114,6 +136,13 @@ export default [
     url: '/producers/:producerId/pause',
     handler: (data) => {
       return new ProducerService(getEntityManager()).pause(data);
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/producers',
+    handler: () => {
+      return new ProducerService(getEntityManager()).closeAll();
     },
   },
   {
@@ -135,6 +164,41 @@ export default [
     url: '/transports/:transportId',
     handler: (data) => {
       return new TransportService(getEntityManager()).close(data);
+    },
+  },
+  {
+    method: 'GET',
+    url: '/producers',
+    handler: (data) => {
+      return new ProducerService(getEntityManager()).getList(data);
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/producers/:producerId',
+    handler: (data) => {
+      return new ProducerService(getEntityManager()).close(data);
+    },
+  },
+  {
+    method: 'GET',
+    url: '/consumers',
+    handler: (data) => {
+      return new ConsumerService(getEntityManager()).getList(data);
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/consumers/:consumerId',
+    handler: (data) => {
+      return new ConsumerService(getEntityManager()).close(data);
+    },
+  },
+  {
+    method: 'GET',
+    url: '/workers',
+    handler: () => {
+      return new WorkerService(getEntityManager()).getStats();
     },
   },
 ] as RouteConfig[];

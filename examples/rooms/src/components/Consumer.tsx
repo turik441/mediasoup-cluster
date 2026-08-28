@@ -91,7 +91,7 @@ export function Consumers({
       method: 'POST',
       data: { userId: userId },
     });
-    const transport = room.initRecvTransport(data, {
+    const transport = room.recvTransport ?? room.initRecvTransport(data, {
       onConnect: (params) =>
         fetchApi({
           path: `/api/consumer_transports/${data.id}/connect`,

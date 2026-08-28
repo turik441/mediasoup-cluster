@@ -5,6 +5,7 @@ import {
   mediasoupProducerManager,
   mediasoupProducerWebRTCTransportManager,
   mediasoupRouterManager,
+  mediasoupWorkerManager,
 } from '../services/index.js';
 import { RouteConfig } from '../utils/index.js';
 
@@ -126,6 +127,53 @@ export default [
     url: '/consumers/:consumerId/resume',
     handler: (data) => {
       return mediasoupConsumerManager.resume(data);
+    },
+  },
+  {
+    method: 'POST',
+    url: '/consumers/:consumerId/pause',
+    handler: (data) => {
+      return mediasoupConsumerManager.pause(data);
+    },
+  },
+  {
+    method: 'GET',
+    url: '/workers/resource-usage',
+    handler: async () => {
+      return Promise.all(
+        mediasoupWorkerManager.workers.map(async (worker) => ({
+          pid: worker.pid,
+          resourceUsage: await worker.getResourceUsage(),
+        }))
+      );
+    },
+  },
+  {
+    method: 'GET',
+    url: '/producers',
+    handler: () => {
+      return mediasoupProducerManager.getList();
+    },
+  },
+  {
+    method: 'GET',
+    url: '/consumers',
+    handler: () => {
+      return mediasoupConsumerManager.getList();
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/producers/:producerId',
+    handler: (data) => {
+      return mediasoupProducerManager.close(data);
+    },
+  },
+  {
+    method: 'DELETE',
+    url: '/consumers/:consumerId',
+    handler: (data) => {
+      return mediasoupConsumerManager.close(data);
     },
   },
 ] as RouteConfig[];

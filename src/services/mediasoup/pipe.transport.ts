@@ -11,7 +11,6 @@ class MediasoupPipeTransportManager {
     const transport = await router.createPipeTransport({
       listenIp: process.env.LISTEN_HOST || '127.0.0.1',
       enableSctp: true,
-      numSctpStreams: { OS: 1024, MIS: 1024 },
     });
     MediasoupPipeTransportManager.transports.set(transport.id, transport);
     return transport;

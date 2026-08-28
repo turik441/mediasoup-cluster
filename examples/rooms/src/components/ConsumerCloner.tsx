@@ -1,38 +1,21 @@
 import { ClientRoom } from 'mediasoup-client-utils';
 import { useEffect, useState } from 'react';
+
 import { join } from './JoinRoom';
 import { Consumers } from './Consumer';
 
 const InvisibleConsumer = ({
-  roomId,
+  room,
   userId,
   onSuccess,
 }: {
-  roomId: string;
+  room: ClientRoom;
   userId: string;
   onSuccess?: () => void;
 }) => {
-  const [room, setRoom] = useState<ClientRoom>();
-
-  useEffect(() => {
-    join(roomId, async (data) => {
-      const clientRoom = new ClientRoom(roomId, data.routerId);
-      await clientRoom.initDevice({
-        routerRtpCapabilities: data.rtpCapabilities,
-      });
-      setRoom(clientRoom);
-    });
-  }, []);
   return (
     <div style={{ display: 'none' }}>
-      {room && (
-        <Consumers
-          room={room}
-          userId={userId}
-          display={false}
-          onSuccess={onSuccess}
-        />
-      )}
+      <Consumers room={room} userId={userId} display={false} onSuccess={onSuccess} />
     </div>
   );
 };
@@ -46,6 +29,17 @@ export const ConsumerCloner = ({
 }) => {
   const [count, setCount] = useState(0);
   const [success, setSuccess] = useState(0);
+  const [room, setRoom] = useState<ClientRoom>();
+
+  useEffect(() => {
+    join(roomId, async (data) => {
+      const clientRoom = new ClientRoom(roomId, data.routerId);
+      await clientRoom.initDevice({
+        routerRtpCapabilities: data.rtpCapabilities,
+      });
+      setRoom(clientRoom);
+    });
+  }, [roomId]);
 
   const addClients = (quantity: number) => {
     setCount(count + quantity);
@@ -56,7 +50,7 @@ export const ConsumerCloner = ({
       <div className="grid grid-flow-col justify-stretch mb-4" role="group">
         <button
           type="button"
-          className="px-4 py-2 font-semibold text-sm bg-white text-slate-700 border rounded-l-md shadow-sm border-2 border-pink-500"
+          className="px-4 py-2 font-semibold text-sm bg-white text-slate-700 border rounded-l-md shadow-sm border-2 border-pink-500 disabled:opacity-50"
           data-te-ripple-init
           data-te-ripple-color="light"
         >
@@ -90,14 +84,15 @@ export const ConsumerCloner = ({
           +100
         </button>
       </div>
-      {Array.from(Array(count).keys()).map((key) => (
-        <InvisibleConsumer
-          key={key}
-          roomId={roomId}
-          userId={userId}
-          onSuccess={() => setSuccess((v) => v + 1)}
-        />
-      ))}
+      {room &&
+        Array.from(Array(count).keys()).map((key) => (
+          <InvisibleConsumer
+            key={key}
+            room={room}
+            userId={userId}
+            onSuccess={() => setSuccess((v) => v + 1)}
+          />
+        ))}
     </div>
   );
 };

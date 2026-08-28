@@ -39,7 +39,7 @@ Update config in .env file. Detail in [example](https://github.com/woody146/medi
 
 ```js
 // your PostgreSQL server info
-DATABASE_URL = "postgresql://postgres:123456@localhost:5432/mediasoup"
+DATABASE_URL = "postgresql://postgres:123456@localhost:15432/mediasoup"
 ...
 // your ip in internet network
 // https://mediasoup.org/documentation/v3/mediasoup/api/#TransportListenIp

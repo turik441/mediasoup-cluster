@@ -4,6 +4,35 @@ import { useEffect, useRef, useState } from 'react';
 
 import { fetchApi } from '../services';
 
+const createSyntheticVideoStream = (): MediaStream => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 480;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas 2D not supported');
+  }
+  let hue = 0;
+  const draw = () => {
+    hue = (hue + 0.5) % 360;
+    ctx.fillStyle = `hsl(${hue}, 70%, 50%)`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const now = new Date();
+    ctx.fillStyle = 'white';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 48px monospace';
+    ctx.fillText(now.toLocaleTimeString(), canvas.width / 2, canvas.height / 2 - 18);
+    ctx.font = '24px monospace';
+    ctx.fillText(now.toLocaleDateString(), canvas.width / 2, canvas.height / 2 + 30);
+  };
+  draw();
+  const timer = setInterval(draw, 1000 / 15);
+  const stream = canvas.captureStream(30);
+  stream.getVideoTracks()[0].addEventListener('ended', () => clearInterval(timer));
+  return stream;
+};
+
 const PauseProducer = ({
   producer,
   title,
@@ -90,27 +119,55 @@ export function Producer({
     });
 
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: useVideo,
-        audio: useAudio && {
-          echoCancellation: true,
-        },
-      });
+      const sendStream = new MediaStream();
+
       if (useVideo) {
-        const producer = await transport.produce({
-          track: stream.getVideoTracks()[0],
-        });
-        setVideoProducer(producer);
+        try {
+          const vs = await navigator.mediaDevices.getUserMedia({ video: true });
+          vs.getVideoTracks().forEach((t) => sendStream.addTrack(t));
+        } catch (err: any) {
+          if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+            const synthetic = createSyntheticVideoStream();
+            synthetic.getVideoTracks().forEach((t) => sendStream.addTrack(t));
+            setLog('camera not found - using generated picture');
+          } else {
+            throw err;
+          }
+        }
       }
+
       if (useAudio) {
-        const producer = await transport.produce({
-          track: stream.getAudioTracks()[0],
-        });
-        setAudioProducer(producer);
+        try {
+          const as = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true },
+          });
+          as.getAudioTracks().forEach((t) => sendStream.addTrack(t));
+        } catch (err: any) {
+          if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+            setLog((prev) => (prev ? prev + ' | ' : '') + 'no microphone');
+          } else {
+            throw err;
+          }
+        }
       }
+
+      stream = sendStream;
     } catch (err: any) {
       setLog(err.toString());
       throw err;
+    }
+
+    if (useVideo && stream.getVideoTracks().length > 0) {
+      const producer = await transport.produce({
+        track: stream.getVideoTracks()[0],
+      });
+      setVideoProducer(producer);
+    }
+    if (useAudio && stream.getAudioTracks().length > 0) {
+      const producer = await transport.produce({
+        track: stream.getAudioTracks()[0],
+      });
+      setAudioProducer(producer);
     }
   };
 

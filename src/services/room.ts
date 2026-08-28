@@ -75,6 +75,16 @@ export class RoomService extends BaseService {
     return {};
   }
 
+  async closeAll() {
+    const rooms = await this.entityManager
+      .getRepository(MediaRoom)
+      .find();
+    await Promise.all(
+      rooms.map((room) => this.close({ roomId: room.id }))
+    );
+    return {};
+  }
+
   private async closeConsumerRouters(data: { roomId: string }) {
     const routers = await this.entityManager.getRepository(MediaRouter).find({
       relations: { worker: true },

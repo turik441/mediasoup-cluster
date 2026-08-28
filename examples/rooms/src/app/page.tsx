@@ -26,6 +26,12 @@ export default function Home() {
 
   return (
     <div className="text-center p-8">
+      <a
+        href="/admin"
+        className="inline-block mb-4 px-4 py-2 font-semibold text-sm bg-white text-slate-700 border rounded-md shadow-sm border-2 border-slate-500"
+      >
+        ⚙ Admin panel
+      </a>
       {room ? (
         <div>
           <h3 className="my-4">

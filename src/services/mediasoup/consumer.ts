@@ -47,12 +47,32 @@ class MediasoupConsumerManager {
     return {};
   }
 
+  async pause(data: { consumerId: string }) {
+    const consumer = this.get(data);
+    await consumer.pause();
+    return {};
+  }
+
   get(data: { consumerId: string }) {
     const consumer = MediasoupConsumerManager.consumers.get(data.consumerId);
     if (consumer) {
       return consumer;
     }
     throw new ServiceError(404, 'Consumer not found');
+  }
+
+  getList() {
+    return [...MediasoupConsumerManager.consumers.values()].map((c) => ({
+      id: c.id,
+      paused: c.paused,
+    }));
+  }
+
+  async close(data: { consumerId: string }) {
+    const consumer = this.get(data);
+    consumer.close();
+    MediasoupConsumerManager.consumers.delete(data.consumerId);
+    return {};
   }
 }
 
