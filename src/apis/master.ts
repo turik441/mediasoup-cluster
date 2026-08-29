@@ -201,4 +201,11 @@ export default [
       return new WorkerService(getEntityManager()).getStats();
     },
   },
+  {
+    method: 'GET',
+    url: '/routers/stats',
+    handler: () => {
+      return new RouterService(getEntityManager()).getStats();
+    },
+  },
 ] as RouteConfig[];

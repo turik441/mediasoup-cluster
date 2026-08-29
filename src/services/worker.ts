@@ -101,17 +101,24 @@ export class WorkerService extends BaseService {
       .find();
     const items = await Promise.all(
       workers.map(async (w) => {
-        const [rooms, routers, transports] = await Promise.all([
-          this.entityManager
-            .getRepository(MediaRoom)
-            .count({ where: { workerId: w.id } }),
-          this.entityManager
-            .getRepository(MediaRouter)
-            .count({ where: { workerId: w.id } }),
-          this.entityManager
-            .getRepository(MediaTransport)
-            .count({ where: { workerId: w.id } }),
-        ]);
+        const [rooms, routers, transports, producers, consumers] =
+          await Promise.all([
+            this.entityManager
+              .getRepository(MediaRoom)
+              .count({ where: { workerId: w.id } }),
+            this.entityManager
+              .getRepository(MediaRouter)
+              .count({ where: { workerId: w.id } }),
+            this.entityManager
+              .getRepository(MediaTransport)
+              .count({ where: { workerId: w.id } }),
+            this.entityManager
+              .getRepository(MediaTransport)
+              .count({ where: { workerId: w.id, type: constants.PRODUCER } }),
+            this.entityManager
+              .getRepository(MediaTransport)
+              .count({ where: { workerId: w.id, type: constants.CONSUMER } }),
+          ]);
         let resourceUsage;
         try {
           const list = await fetchApi({
@@ -130,6 +137,8 @@ export class WorkerService extends BaseService {
           rooms,
           routers,
           transports,
+          producers,
+          consumers,
           resourceUsage,
         };
       })

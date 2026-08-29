@@ -1,9 +1,8 @@
 import { types } from 'mediasoup';
 import { constants } from '../constants.js';
-import { MediaRouter } from '../entities/index.js';
+import { MediaProducer, MediaRouter, MediaTransport } from '../entities/index.js';
 import { fetchApi } from '../utils/api.js';
 import { BaseService, ServiceError } from './base.js';
-import { RoomService } from './room.js';
 import { WorkerService } from './worker.js';
 
 export class RouterService extends BaseService {
@@ -74,9 +73,24 @@ export class RouterService extends BaseService {
       });
 
       if (router && !router.pipedProducers.includes(data.producerId)) {
-        const room = await new RoomService(entityManager).get({
-          roomId: router.roomId,
+        // Resolve the producer's actual source router (it may live on any
+        // producer worker of the room, not just the room's primary router) so
+        // distributed producers are still reachable from this consumer router.
+        const producer = await entityManager.getRepository(MediaProducer).findOne({
+          where: { id: data.producerId },
         });
+        if (!producer) {
+          throw new ServiceError(404, 'Producer not found');
+        }
+        const producerTransport = await entityManager
+          .getRepository(MediaTransport)
+          .findOne({
+            relations: { worker: true },
+            where: { id: producer.transportId },
+          });
+        if (!producerTransport) {
+          throw new ServiceError(404, 'Producer transport not found');
+        }
         const worker = await new WorkerService(entityManager).get({
           workerId: router.workerId,
         });
@@ -88,9 +102,9 @@ export class RouterService extends BaseService {
           method: 'POST',
           data: {
             routerId: data.routerId,
-            sourceHost: room.worker.apiHost,
-            sourcePort: room.worker.apiPort,
-            sourceRouterId: room.routerId,
+            sourceHost: producerTransport.worker.apiHost,
+            sourcePort: producerTransport.worker.apiPort,
+            sourceRouterId: producerTransport.routerId,
             sourceProducerId: data.producerId,
           },
         });
@@ -118,5 +132,62 @@ export class RouterService extends BaseService {
       return result;
     }
     return this.createForRoom(data);
+  }
+
+  // Returns an existing room router on the given worker, or creates one there.
+  // Used by the balanced consumer placement so a new consumer is spread to the
+  // least-loaded consumer worker instead of piling onto the first room router.
+  async getOrCreateOnWorker(data: { roomId: string; workerId: string }) {
+    const existing = await this.entityManager.getRepository(MediaRouter).findOne({
+      where: { roomId: data.roomId, workerId: data.workerId },
+    });
+    if (existing) {
+      return existing;
+    }
+    const worker = await this.createService(WorkerService).get({
+      workerId: data.workerId,
+    });
+    const result = await fetchApi({
+      host: worker.apiHost,
+      port: worker.apiPort,
+      path: '/routers',
+      method: 'POST',
+      data: { pid: worker.pid },
+    });
+    const mediaRouter = new MediaRouter();
+    mediaRouter.id = result.id;
+    mediaRouter.workerId = worker.id;
+    mediaRouter.roomId = data.roomId;
+    await this.entityManager.getRepository(MediaRouter).save(mediaRouter);
+    return mediaRouter;
+  }
+
+  async getStats() {
+    const routers = await this.entityManager
+      .getRepository(MediaRouter)
+      .find();
+    return Promise.all(
+      routers.map(async (router) => {
+        const [transports, producers, consumers] = await Promise.all([
+          this.entityManager
+            .getRepository(MediaTransport)
+            .count({ where: { routerId: router.id } }),
+          this.entityManager
+            .getRepository(MediaTransport)
+            .count({ where: { routerId: router.id, type: constants.PRODUCER } }),
+          this.entityManager
+            .getRepository(MediaTransport)
+            .count({ where: { routerId: router.id, type: constants.CONSUMER } }),
+        ]);
+        return {
+          id: router.id,
+          workerId: router.workerId,
+          roomId: router.roomId,
+          transports,
+          producers,
+          consumers,
+        };
+      })
+    );
   }
 }

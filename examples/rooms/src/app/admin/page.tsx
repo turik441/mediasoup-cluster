@@ -15,6 +15,8 @@ type WorkerStat = {
   rooms: number;
   routers: number;
   transports: number;
+  producers: number;
+  consumers: number;
   resourceUsage?: {
     ru_utime?: number;
     ru_stime?: number;
@@ -22,6 +24,15 @@ type WorkerStat = {
     ru_majflt?: number;
     [key: string]: any;
   };
+};
+
+type RouterStat = {
+  id: string;
+  workerId: string;
+  roomId: string;
+  transports: number;
+  producers: number;
+  consumers: number;
 };
 
 type RoomItem = {
@@ -57,6 +68,7 @@ const btn =
 
 export default function AdminPage() {
   const [workers, setWorkers] = useState<WorkerStat[]>([]);
+  const [routers, setRouters] = useState<RouterStat[]>([]);
   const [rooms, setRooms] = useState<RoomItem[]>([]);
   const [producers, setProducers] = useState<ProducerItem[]>([]);
   const [consumers, setConsumers] = useState<ConsumerItem[]>([]);
@@ -68,13 +80,15 @@ export default function AdminPage() {
     setLoading(true);
     setError(undefined);
     try {
-      const [w, r, p, c] = await Promise.all([
+      const [w, rs, r, p, c] = await Promise.all([
         fetchApi({ path: '/api/workers', method: 'GET' }),
+        fetchApi({ path: '/api/routers/stats', method: 'GET' }),
         fetchApi({ path: '/api/rooms', method: 'GET' }),
         fetchApi({ path: '/api/producers', method: 'GET' }),
         fetchApi({ path: '/api/consumers', method: 'GET' }),
       ]);
       setWorkers(w.items || []);
+      setRouters(rs || []);
       setRooms(r.items || []);
       setProducers(p.items || []);
       setConsumers(c.items || []);
@@ -241,9 +255,11 @@ export default function AdminPage() {
                 <th className="p-2 text-left">Rooms</th>
                 <th className="p-2 text-left">Routers</th>
                 <th className="p-2 text-left">Media transports</th>
+                <th className="p-2 text-left">Producers</th>
+                <th className="p-2 text-left">Consumers</th>
                 <th className="p-2 text-left">Errors</th>
-                <th className="p-2 text-left">RSS (KB)</th>
-                <th className="p-2 text-left">CPU u/stime (s)</th>
+                <th className="p-2 text-left">RSS (MB)</th>
+                <th className="p-2 text-left">CPU (s)</th>
               </tr>
             </thead>
             <tbody>
@@ -260,18 +276,64 @@ export default function AdminPage() {
                   <td className="p-2">{w.rooms}</td>
                   <td className="p-2">{w.routers}</td>
                   <td className="p-2">{w.transports}</td>
+                  <td className="p-2">{w.producers}</td>
+                  <td className="p-2">{w.consumers}</td>
                   <td className="p-2">{w.errorCount}</td>
-                  <td className="p-2">{w.resourceUsage?.ru_maxrss ?? '-'}</td>
                   <td className="p-2">
-                    {w.resourceUsage?.ru_utime ?? 0} /{' '}
-                    {w.resourceUsage?.ru_stime ?? 0}
+                    {w.resourceUsage?.ru_maxrss
+                      ? (w.resourceUsage.ru_maxrss / 1024).toFixed(1)
+                      : '-'}
+                  </td>
+                  <td className="p-2">
+                    {(((w.resourceUsage?.ru_utime ?? 0) +
+                      (w.resourceUsage?.ru_stime ?? 0)) /
+                      1000).toFixed(1)}
                   </td>
                 </tr>
               ))}
               {workers.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="p-2 text-center text-slate-400">
+                  <td colSpan={12} className="p-2 text-center text-slate-400">
                     No workers
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="mb-10">
+        <h2 className="text-xl font-semibold mb-3">
+          Routers ({routers.length})
+        </h2>
+        <div className="overflow-x-auto border rounded">
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-100">
+              <tr>
+                <th className="p-2 text-left">ID</th>
+                <th className="p-2 text-left">Worker</th>
+                <th className="p-2 text-left">Room</th>
+                <th className="p-2 text-left">Transports</th>
+                <th className="p-2 text-left">Producers</th>
+                <th className="p-2 text-left">Consumers</th>
+              </tr>
+            </thead>
+            <tbody>
+              {routers.map((r) => (
+                <tr key={r.id} className="border-t">
+                  <td className="p-2 font-mono">{trunc(r.id)}</td>
+                  <td className="p-2 font-mono">{trunc(r.workerId)}</td>
+                  <td className="p-2 font-mono">{trunc(r.roomId)}</td>
+                  <td className="p-2">{r.transports}</td>
+                  <td className="p-2">{r.producers}</td>
+                  <td className="p-2">{r.consumers}</td>
+                </tr>
+              ))}
+              {routers.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-2 text-center text-slate-400">
+                    No routers
                   </td>
                 </tr>
               )}

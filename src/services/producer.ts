@@ -164,13 +164,7 @@ export class ProducerService extends BaseService {
           const transport = await this.createService(TransportService).get({
             transportId: p.transportId,
           });
-          await fetchApi({
-            host: transport.worker.apiHost,
-            port: transport.worker.apiPort,
-            path: '/producers/:producerId',
-            method: 'DELETE',
-            data: { producerId: p.id },
-          });
+          await this.createService(TransportService).closeTransport(transport);
         } catch {}
       })
     );

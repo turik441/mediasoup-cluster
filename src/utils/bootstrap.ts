@@ -14,6 +14,19 @@ export async function startServer(routers: RouteConfig[]) {
   });
   dotenv.config();
 
+  // Map our ServiceError (which carries `code` as the HTTP status) and any
+  // other thrown error to a proper HTTP status instead of the default 500.
+  server.setErrorHandler((error, request, reply) => {
+    const raw = (error as any).statusCode || (error as any).code;
+    const status =
+      typeof raw === 'number' && raw >= 100 && raw <= 599 ? raw : 500;
+    reply.code(status).send({
+      statusCode: status,
+      error: status === 404 ? 'Not Found' : 'Internal Server Error',
+      message: error.message,
+    });
+  });
+
   try {
     const port = process.env.PORT;
     await getDataSource().initialize();
