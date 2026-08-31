@@ -7,6 +7,12 @@ import { ServiceError } from '../base.js';
 
 class MediasoupPipeTransportManager {
   static transports = new Map<string, types.PipeTransport>();
+  // routerId -> set of producerIds already piped onto that router (in-process).
+  // Lets createDestination be idempotent: re-piping an already-piped producer
+  // (e.g. after a master-side DB `pipedProducers` record was lost/cleared) must
+  // not call transport.produce() again with the same id, which mediasoup
+  // rejects with "Channel request handler with ID <producerId> already exists".
+  static pipedProducers = new Map<string, Set<string>>();
 
   // Address other nodes must use to reach THIS node (the advertised/host
   // address). Must NOT be the loopback bind IP when this node is containerized
@@ -44,6 +50,15 @@ class MediasoupPipeTransportManager {
     sourceRouterId: string;
     sourceProducerId: string;
   }) {
+    // Idempotent: if this producer is already piped onto the router, reuse it
+    // instead of producing the same id again (which mediasoup rejects).
+    const done = MediasoupPipeTransportManager.pipedProducers.get(
+      data.routerId
+    );
+    if (done && done.has(data.sourceProducerId)) {
+      return { id: data.sourceProducerId };
+    }
+
     const transport = await this.create(data);
     const sourceResult = await fetchApi({
       host: data.sourceHost,
@@ -72,13 +87,29 @@ class MediasoupPipeTransportManager {
         producerId: data.sourceProducerId,
       },
     });
-    const pipeDataProducer = await transport.produce({
-      id: data.sourceProducerId,
-      kind: consumerResult.kind,
-      rtpParameters: consumerResult.rtpParameters,
-      paused: consumerResult.producerPaused,
-    });
-    return { id: pipeDataProducer.id };
+    let pipeDataProducerId = data.sourceProducerId;
+    try {
+      const pipeDataProducer = await transport.produce({
+        id: data.sourceProducerId,
+        kind: consumerResult.kind,
+        rtpParameters: consumerResult.rtpParameters,
+        paused: consumerResult.producerPaused,
+      });
+      pipeDataProducerId = pipeDataProducer.id;
+    } catch (err: any) {
+      // Backstop for the race where the producer already exists on the router:
+      // treat it as success rather than crashing the request.
+      if (!String(err?.message ?? '').includes('already exists')) {
+        throw err;
+      }
+    }
+    let set = MediasoupPipeTransportManager.pipedProducers.get(data.routerId);
+    if (!set) {
+      set = new Set();
+      MediasoupPipeTransportManager.pipedProducers.set(data.routerId, set);
+    }
+    set.add(data.sourceProducerId);
+    return { id: pipeDataProducerId };
   }
 
   async createSource(data: {

@@ -20,6 +20,7 @@ export async function startServer(routers: RouteConfig[]) {
     const raw = (error as any).statusCode || (error as any).code;
     const status =
       typeof raw === 'number' && raw >= 100 && raw <= 599 ? raw : 500;
+    if (status === 500) console.error('[setErrorHandler]', error?.message, error?.stack);
     reply.code(status).send({
       statusCode: status,
       error: status === 404 ? 'Not Found' : 'Internal Server Error',

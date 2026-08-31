@@ -81,31 +81,43 @@ export function Consumers({
   const [items, setItems] = useState<Array<any>>([]);
   const [log, setLog] = useState('');
   const [transport, setTransport] = useState<types.Transport>();
-  const [success, setSuccess] = useState<Record<string, boolean>>({});
+    const [success, setSuccess] = useState<Record<string, boolean>>({});
+    const [warn, setWarn] = useState<string>();
 
   const streamsMixer = useMemo(() => new MultiStreamsMixer([]), []);
 
   const initRecvTransport = async () => {
-    const data = await fetchApi({
-      path: `/api/router/${room.routerId}/consumer_transports`,
-      method: 'POST',
-      data: { userId: userId },
-    });
-    const transport = room.recvTransport ?? room.initRecvTransport(data, {
-      onConnect: (params) =>
-        fetchApi({
-          path: `/api/consumer_transports/${data.id}/connect`,
-          method: 'POST',
-          data: params,
-        }),
-      onConnecting: () => setLog('subscribing...'),
-      onFailed: () => setLog('failed'),
-      onConnected: () => setLog('connected'),
-    });
-    setTransport(transport);
-    if (!display) {
-      // auto get producers for consumer cloner
-      loadProducers();
+    try {
+      const data = await fetchApi({
+        path: `/api/router/${room.routerId}/consumer_transports`,
+        method: 'POST',
+        data: { userId: userId },
+      });
+      const transport = room.recvTransport ?? room.initRecvTransport(data, {
+        onConnect: (params) =>
+          fetchApi({
+            path: `/api/consumer_transports/${data.id}/connect`,
+            method: 'POST',
+            data: params,
+          }),
+        onConnecting: () => setLog('subscribing...'),
+        onFailed: () => setLog('failed'),
+        onConnected: () => setLog('connected'),
+      });
+      setTransport(transport);
+      if (!display) {
+        // auto get producers for consumer cloner
+        loadProducers();
+      }
+    } catch (e: any) {
+      const msg: string = e?.message ?? String(e);
+      // A 409 means the cluster is out of transport capacity, not a code bug.
+      // Surface it as a dismissible warning instead of an uncaught rejection.
+      setWarn(
+        msg.startsWith('409')
+          ? 'No free slots available: all consumer workers reached SLAVE_MAX_TRANSPORT_PER_WORKER. Close some consumers or add worker capacity.'
+          : `Failed to create receive transport: ${msg}`
+      );
     }
   };
 
@@ -150,6 +162,19 @@ export function Consumers({
 
   return (
     <div className="flex flex-col gap-4">
+      {warn && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-md w-full bg-amber-100 border border-amber-400 text-amber-800 px-4 py-3 rounded-md shadow-lg flex items-start gap-2">
+          <span className="font-semibold">Warning:</span>
+          <span className="flex-1">{warn}</span>
+          <button
+            className="text-amber-800 hover:text-amber-900 font-bold"
+            onClick={() => setWarn(undefined)}
+            aria-label="dismiss"
+          >
+            &times;
+          </button>
+        </div>
+      )}
       <Recorder stream={streamsMixer.getMixedStream()} type="audio" />
       <button
         className="px-4 py-2 font-semibold text-sm bg-white text-slate-700 border rounded-md shadow-sm border-2 border-blue-500"

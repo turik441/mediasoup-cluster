@@ -12,6 +12,11 @@ export function getDataSource() {
       url: process.env.DATABASE_URL,
       synchronize: !!process.env.DATABASE_SYNC,
       logging: !!process.env.DATABASE_LOGGING,
+      // Many requests do several queries plus a network call to a slave. A small
+      // pool (TypeORM default ~10) gets exhausted when transactions hold a
+      // connection during that network I/O, stalling the whole cluster under
+      // concurrent consumers. Size it generously for bursty load.
+      poolSize: 50,
       entities,
     });
   }
